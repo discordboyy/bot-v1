@@ -23,6 +23,12 @@ SPONSORS = [
         "description": "We are proud to partner with Marapain, supporting creative work and bringing more opportunities to our community.",
         "link": "https://t.me/marapaindidyoudotheswag",
     },
+    {
+        "name": "Danya Kiri",
+        "kind": "Technical & Creative Partner",
+        "description": "Makki is proud to announce its partnership with Danya Kiri. This collaboration brings together technical expertise, creativity and new opportunities for joint projects, ideas and initiatives.",
+        "link": "https://danylokiri.com/",
+    },
 ]
 
 
