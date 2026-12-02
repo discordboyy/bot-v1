@@ -9,6 +9,7 @@
 - добавлен пропуск выходных (суббота/воскресенье)
 - работает и как команда /forexnews (ручной запуск), и как job в scheduler.py (авто)
 """
+import html
 import logging
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
