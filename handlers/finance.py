@@ -3,12 +3,42 @@ import asyncio
 import httpx
 from telegram import Update
 from telegram.ext import ContextTypes, CommandHandler
+from utils.price_store import update_and_compare
 
 PHOTO_URL = "https://raw.githubusercontent.com/discordboyy/bot-v1/main/assets/makki.png"
 
 
 BINANCE_URL = "https://api.binance.com/api/v3/ticker/24hr"
 COINGECKO_URL = "https://api.coingecko.com/api/v3/simple/price"
+HYPERLIQUID_URL = "https://api.hyperliquid.xyz/info"
+
+async def fetch_hyperliquid(client: httpx.AsyncClient, symbols=("SOL", "HYPE")) -> dict:
+    r = await client.post(HYPERLIQUID_URL, json={"type": "metaAndAssetCtxs"})
+    r.raise_for_status()
+    meta, ctxs = r.json()
+
+    out = {}
+    for asset, ctx in zip(meta["universe"], ctxs):
+        name = asset["name"]
+        if name in symbols:
+            price = float(ctx.get("midPx") or ctx["markPx"])
+            prev = float(ctx["prevDayPx"])
+            out[name] = {
+                "price": price,
+                "change": (price - prev) / prev * 100 if prev else 0.0,
+            }
+    return out
+
+
+def fmt_change(value: float) -> str:
+    return f"+{value:.2f}%" if value >= 0 else f"{value:.2f}%"
+
+
+def fmt_delta(value) -> str:
+    if value is None:
+        return ""
+    arrow = "📈" if value >= 0 else "📉"
+    return f" {arrow} {fmt_change(value)}"
 
 
 async def finance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -31,9 +61,12 @@ async def finance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 params={"symbols": '["BTCUSDT","ETHUSDT","BNBUSDT"]'}
             )
 
-            forex_resp, binance_resp = await asyncio.gather(
+            hl_task = fetch_hyperliquid(client)
+
+            forex_resp, binance_resp, hl_result = await asyncio.gather(
                 forex_task,
                 binance_task,
+                hl_task,
                 return_exceptions=True
             )
 
@@ -56,6 +89,16 @@ async def finance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
             eur_usd = 1 / usd_eur if usd_eur else 0
             gbp_usd = 1 / usd_gbp if usd_gbp else 0
+
+            forex_date = forex_data.get("date", "")
+            eur_delta = gbp_delta = nok_delta = None
+            if forex_date:
+                if eur_usd:
+                    eur_delta = update_and_compare("EURUSD", eur_usd, forex_date)
+                if gbp_usd:
+                    gbp_delta = update_and_compare("GBPUSD", gbp_usd, forex_date)
+                if usd_nok:
+                    nok_delta = update_and_compare("USDNOK", usd_nok, forex_date)
 
             # -------------------------
             # CRYPTO BINANCE PARSE
@@ -117,35 +160,36 @@ async def finance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # -------------------------
             # VALUES
             # -------------------------
-            btc_price = crypto["BTCUSDT"]["price"]
-            btc_change = crypto["BTCUSDT"]["change"]
+            hl = hl_result if isinstance(hl_result, dict) else {}
 
-            eth_price = crypto["ETHUSDT"]["price"]
-            eth_change = crypto["ETHUSDT"]["change"]
+            def crypto_line(label, d, decimals=2):
+                return f"{label}: ${d['price']:,.{decimals}f} - {fmt_change(d['change'])}"
 
-            bnb_price = crypto["BNBUSDT"]["price"]
-            bnb_change = crypto["BNBUSDT"]["change"]
+            lines = [
+                crypto_line("BTC", crypto["BTCUSDT"]),
+                crypto_line("ETH", crypto["ETHUSDT"]),
+                crypto_line("BNB", crypto["BNBUSDT"]),
+            ]
+            if "SOL" in hl:
+                lines.append(crypto_line("SOL", hl["SOL"]))
+            if "HYPE" in hl:
+                lines.append(crypto_line("HYPE", hl["HYPE"], decimals=3))
 
-            def fmt_change(value):
-                return f"+{value:.2f}%" if value >= 0 else f"{value:.2f}%"
+            crypto_block = "\n\n".join(lines)
 
             text = f"""
 <b>Makki Finance</b>
 
 <b>💵 Forex</b>
-EUR/USD: <b>{eur_usd:.4f}</b>
-GBP/USD: <b>{gbp_usd:.4f}</b>
-USD/NOK: <b>{usd_nok:.4f}</b>
+EUR/USD: <b>{eur_usd:.4f}</b>{fmt_delta(eur_delta)}
+GBP/USD: <b>{gbp_usd:.4f}</b>{fmt_delta(gbp_delta)}
+USD/NOK: <b>{usd_nok:.4f}</b>{fmt_delta(nok_delta)}
 
 ━━━━━━━━━━━━━━
 
 <b>₿ Crypto (24h)</b>
 
-BTC: ${btc_price:,.2f} - {fmt_change(btc_change)}
-
-ETH: ${eth_price:,.2f} - {fmt_change(eth_change)}
-
-BNB: ${bnb_price:,.2f} - {fmt_change(bnb_change)}
+{crypto_block}
 
 ━━━━━━━━━━━━━━
 <a href="https://makki.no">Makki System</a>
