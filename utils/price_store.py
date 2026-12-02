@@ -40,3 +40,13 @@ def update_and_compare(key: str, price: float, date: str):
     if not prev:
         return None
     return (price - prev) / prev * 100
+
+def get_change(key: str, price: float, date: str):
+    """Только чтение: % изменения к предыдущему сохранённому значению, файл не меняется."""
+    e = _load().get(key)
+    if not e:
+        return None
+    base = e["price"] if e["date"] != date else e.get("prev_price")
+    if not base:
+        return None
+    return (price - base) / base * 100
