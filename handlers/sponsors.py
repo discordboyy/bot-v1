@@ -29,6 +29,12 @@ SPONSORS = [
         "description": "Makki is proud to announce its partnership with Danya Kiri. This collaboration brings together technical expertise, creativity and new opportunities for joint projects, ideas and initiatives.",
         "link": "https://danylokiri.com/",
     },
+    {
+        "name": "Overpeek",
+        "kind": "Partner",
+        "description": "Makki is happy to partner with Overpeek, bringing great content and new opportunities to our community.",
+        "link": "https://www.youtube.com/@overpeekcs",
+    },
 ]
 
 
