@@ -2,7 +2,8 @@ import json
 import os
 from pathlib import Path
 
-STORE_PATH = Path(os.getenv("PRICE_STORE_PATH", "data/prices.json"))
+BASE_DIR = Path(__file__).resolve().parent.parent
+STORE_PATH = Path(os.getenv("PRICE_STORE_PATH", BASE_DIR / "data" / "prices.json"))
 
 
 def _load() -> dict:
